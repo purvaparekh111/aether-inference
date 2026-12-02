@@ -10,3 +10,26 @@ def test_unknown():
     assert client.post("/predict", json={"features":[1,2], "version":"missing"}).status_code == 404
 def test_invalid():
     assert client.post("/predict", json={"features":[1]}).status_code == 422
+
+def test_health_report():
+    r=client.post("/health-report",json={"traces":[{"latency_ms":240,"success":True},{"latency_ms":320,"success":True},{"latency_ms":1800,"success":False},{"latency_ms":420,"success":True,"evidence_flag":True}],"latency_budget_ms":1000})
+    assert r.status_code==200
+    d=r.json()
+    assert d["score"]==75 and d["p95_ms"]==1800 and d["failure_rate"]==.25
+
+def test_health_report_empty():
+    assert client.post("/health-report",json={"traces":[],"latency_budget_ms":1000}).status_code==422
+
+def test_replay_gap():
+    r=client.post("/replay",json={"question":"What is the refund period?","answer":"Refund period is 90 days.","documents":[{"id":"shipping","text":"Shipping takes 5 days."},{"id":"refund","text":"Refund period is 30 days."}],"retrieved_ids":["shipping"]})
+    assert r.status_code==200
+    d=r.json()
+    assert d["retrieval_gap"] and d["candidate_source"]=="refund"
+    assert d["original"]["status"]=="review"
+
+def test_replay_duplicate_ids():
+    assert client.post("/replay",json={"question":"refund","answer":"30 days","documents":[{"id":"x","text":"refund"},{"id":"x","text":"shipping"}],"retrieved_ids":[]}).status_code==422
+
+def test_diagnose_unknown_citation():
+    r=client.post("/diagnose",json={"question":"Refund?","answer":"90 days.","evidence":[{"id":"policy","text":"30 days."}],"cited_ids":["missing"]})
+    assert r.status_code==200 and r.json()["recovery"]["action"]=="abstain"
