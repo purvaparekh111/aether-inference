@@ -82,3 +82,39 @@ def experiment(body: Experiment):
         rows.append({"index":i,"features":f,"routed":routed,"stable_score":stable_score,"candidate_score":candidate_score,"delta":delta,"breach":delta>body.tolerance,"compute_us":(time.perf_counter()-start)*1e6})
     breaches=sum(x["breach"] for x in rows)
     return {"stable":body.stable,"candidate":candidate,"samples":len(rows),"candidate_routed":sum(x["routed"]==candidate for x in rows),"breaches":breaches,"mean_delta":sum(x["delta"] for x in rows)/len(rows),"recommendation":"hold" if breaches else "eligible_for_review","rows":rows}
+
+class Evidence(BaseModel):
+    id: str = Field(min_length=1,max_length=80)
+    text: str = Field(min_length=1,max_length=4000)
+
+class Diagnosis(BaseModel):
+    question: str = Field(min_length=1,max_length=1000)
+    answer: str = Field(min_length=1,max_length=4000)
+    evidence: list[Evidence] = Field(max_length=20)
+    cited_ids: list[str] = Field(default_factory=list,max_length=20)
+
+import re
+def tokens(s):
+    return set(re.findall(r"[a-z0-9]+",s.lower()))-{"the","a","an","is","are","of","to","and","in","for","it","that","was","with"}
+
+@app.post("/diagnose")
+def diagnose(body: Diagnosis):
+    sources={e.id:e.text for e in body.evidence}
+    missing=[i for i in body.cited_ids if i not in sources]
+    selected=[sources[i] for i in body.cited_ids if i in sources]
+    corpus=tokens(" ".join(selected))
+    claims=[s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+",body.answer) if s.strip()]
+    findings=[]
+    for claim in claims:
+        words=tokens(claim)
+        overlap=len(words & corpus)/max(1,len(words))
+        numbers=set(re.findall(r"\b\d+(?:\.\d+)?\b",claim))
+        absent=numbers-set(re.findall(r"\b\d+(?:\.\d+)?\b"," ".join(selected)))
+        findings.append({"claim":claim,"lexical_coverage":round(overlap,3),"unmatched_numbers":sorted(absent),"flag":overlap<.55 or bool(absent)})
+    issues=[]
+    if not sources: issues.append("No retrieval evidence supplied")
+    if not body.cited_ids: issues.append("Answer has no source citations")
+    if missing: issues.append("Unknown citation IDs: "+", ".join(missing))
+    if any(f["flag"] for f in findings): issues.append("Potential unsupported claims require review")
+    safe=not issues
+    return {"status":"review" if issues else "no_heuristic_flags","issues":issues,"claims":findings,"recovery":{"action":"retain_answer" if safe else "abstain","answer":body.answer if safe else "Insufficient verified evidence to answer reliably. Please review the source material."},"method":"Lexical and numeric evidence checks; not semantic entailment or proof of factual correctness."}
