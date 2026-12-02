@@ -118,3 +118,31 @@ def diagnose(body: Diagnosis):
     if any(f["flag"] for f in findings): issues.append("Potential unsupported claims require review")
     safe=not issues
     return {"status":"review" if issues else "no_heuristic_flags","issues":issues,"claims":findings,"recovery":{"action":"retain_answer" if safe else "abstain","answer":body.answer if safe else "Insufficient verified evidence to answer reliably. Please review the source material."},"method":"Lexical and numeric evidence checks; not semantic entailment or proof of factual correctness."}
+
+import json
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+STATUS_SOURCES = {
+    "OpenAI": "https://status.openai.com/api/v2/summary.json",
+    "GitHub": "https://www.githubstatus.com/api/v2/summary.json",
+    "Cloudflare": "https://www.cloudflarestatus.com/api/v2/summary.json",
+    "Hugging Face": "https://status.huggingface.co/api/v2/summary.json",
+}
+def fetch_status(item):
+    name,url=item
+    started=time.perf_counter()
+    try:
+        req=urllib.request.Request(url,headers={"User-Agent":"AetherReliabilityDemo/1.0","Accept":"application/json"})
+        with urllib.request.urlopen(req,timeout=5) as response:
+            data=json.loads(response.read(2000000))
+        incidents=[{"name":str(i.get("name",""))[:300],"status":i.get("status"),"impact":i.get("impact"),"updated_at":i.get("updated_at"),"url":i.get("shortlink")} for i in data.get("incidents",[])[:10]]
+        return {"provider":name,"source":url,"status":data.get("status",{}).get("indicator","unknown"),"description":data.get("status",{}).get("description","Unknown"),"fetch_ms":round((time.perf_counter()-started)*1000),"incidents":incidents,"components":[{"name":c.get("name"),"status":c.get("status")} for c in data.get("components",[])[:30]]}
+    except Exception:
+        return {"provider":name,"source":url,"status":"unavailable","description":"Status feed could not be retrieved","fetch_ms":round((time.perf_counter()-started)*1000),"incidents":[],"components":[]}
+@app.get("/observatory")
+def observatory():
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        providers=list(pool.map(fetch_status,STATUS_SOURCES.items()))
+    return {"observed_at":datetime.now(timezone.utc).isoformat(),"providers":providers,"method":"Public provider-reported status feeds. Fetch latency is not inference latency. Unavailable feeds do not establish an outage."}
