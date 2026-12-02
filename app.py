@@ -44,3 +44,10 @@ def predict(body: Prediction):
         if cache:
             cache.put(key, result)
         return result
+
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+@app.get('/dashboard', include_in_schema=False)
+def dashboard():
+    return FileResponse(Path(__file__).with_name('dashboard.html'))
