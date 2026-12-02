@@ -15,3 +15,7 @@ Run `docker compose up --build` for API, Redis, Prometheus and Grafana. Configur
 
 ## Interactive demo
 Open http://localhost:8000/dashboard after starting the API. The dashboard submits real requests and displays response data and client-observed latency. No external services required.
+
+## Integrate a RAG application
+
+Start Aether locally with `uvicorn app:app --port 8000`, then run `python examples/diagnose_rag.py`. The example uses only Python's standard library and synthetic data. Import the diagnose function to submit your application's question, generated answer, retrieved documents (id and text), and cited IDs. The response contains claim-level lexical and numeric flags and an abstention suggestion. These are heuristics, not semantic verification. Keep confidential traces local; do not submit secrets or customer data to the public demo.
