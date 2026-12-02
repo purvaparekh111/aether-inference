@@ -146,3 +146,22 @@ def observatory():
     with ThreadPoolExecutor(max_workers=4) as pool:
         providers=list(pool.map(fetch_status,STATUS_SOURCES.items()))
     return {"observed_at":datetime.now(timezone.utc).isoformat(),"providers":providers,"method":"Public provider-reported status feeds. Fetch latency is not inference latency. Unavailable feeds do not establish an outage."}
+
+class ReplayInput(BaseModel):
+    question: str = Field(min_length=1,max_length=1000)
+    answer: str = Field(min_length=1,max_length=4000)
+    documents: list[Evidence] = Field(min_length=1,max_length=20)
+    retrieved_ids: list[str] = Field(max_length=20)
+
+@app.post("/replay")
+def replay(body: ReplayInput):
+    docs={d.id:d.text for d in body.documents}
+    if len(docs)!=len(body.documents):
+        raise HTTPException(422,"Document IDs must be unique")
+    query=tokens(body.question)
+    ranked=sorted([{"id":k,"text":v,"score":len(query & tokens(v))/max(1,len(query))} for k,v in docs.items()],key=lambda d:-d["score"])
+    original=diagnose(Diagnosis(question=body.question,answer=body.answer,evidence=body.documents,cited_ids=body.retrieved_ids))
+    best=ranked[0]
+    candidate=best["text"] if best["score"]>0 else None
+    missed=best["score"]>0 and best["id"] not in body.retrieved_ids
+    return {"original":original,"ranking":ranked,"retrieval_gap":missed,"candidate":candidate,"candidate_source":best["id"] if candidate else None,"method":"Lexical retrieval replay and verbatim evidence preview; not semantic verification or automatic repair."}
