@@ -165,3 +165,23 @@ def replay(body: ReplayInput):
     candidate=best["text"] if best["score"]>0 else None
     missed=best["score"]>0 and best["id"] not in body.retrieved_ids
     return {"original":original,"ranking":ranked,"retrieval_gap":missed,"candidate":candidate,"candidate_source":best["id"] if candidate else None,"method":"Lexical retrieval replay and verbatim evidence preview; not semantic verification or automatic repair."}
+
+class HealthTrace(BaseModel):
+    latency_ms: float = Field(ge=0,le=3600000,allow_inf_nan=False)
+    success: bool
+    evidence_flag: bool = False
+
+class HealthBatch(BaseModel):
+    traces: list[HealthTrace] = Field(min_length=1,max_length=500)
+    latency_budget_ms: float = Field(gt=0,le=3600000,allow_inf_nan=False)
+
+@app.post("/health-report")
+def health_report(body: HealthBatch):
+    n=len(body.traces)
+    latencies=sorted(t.latency_ms for t in body.traces)
+    p95=latencies[math.ceil(.95*n)-1]
+    failures=sum(not t.success for t in body.traces)
+    flags=sum(t.evidence_flag for t in body.traces)
+    slow=sum(t.latency_ms>body.latency_budget_ms for t in body.traces)
+    score=round(100*(1-(.5*failures+.3*flags+.2*slow)/n))
+    return {"samples":n,"score":score,"p95_ms":p95,"failure_rate":failures/n,"evidence_flag_rate":flags/n,"slow_rate":slow/n,"recommendations":[message for count,message in [(failures,"Inspect failed request traces."),(flags,"Review flagged answers against their evidence."),(slow,"Profile requests exceeding the latency budget.")] if count],"method":"Illustrative weighted score from submitted traces, not continuous monitoring or semantic verification."}
