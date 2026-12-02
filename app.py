@@ -185,3 +185,6 @@ def health_report(body: HealthBatch):
     slow=sum(t.latency_ms>body.latency_budget_ms for t in body.traces)
     score=round(100*(1-(.5*failures+.3*flags+.2*slow)/n))
     return {"samples":n,"score":score,"p95_ms":p95,"failure_rate":failures/n,"evidence_flag_rate":flags/n,"slow_rate":slow/n,"recommendations":[message for count,message in [(failures,"Inspect failed request traces."),(flags,"Review flagged answers against their evidence."),(slow,"Profile requests exceeding the latency budget.")] if count],"method":"Illustrative weighted score from submitted traces, not continuous monitoring or semantic verification."}
+
+@app.get("/workspace", include_in_schema=False)
+def workspace(): return FileResponse(Path(__file__).with_name("workspace.html"))
