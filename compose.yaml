@@ -1,6 +1,10 @@
 services:
   aether:
     build: .
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - redis
     ports:
       - "127.0.0.1:8000:8000"
   prometheus:
@@ -13,3 +17,8 @@ services:
     image: redis:7-alpine
     ports:
       - "127.0.0.1:6379:6379"
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports:
+      - '127.0.0.1:3000:3000'
