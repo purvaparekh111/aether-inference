@@ -32,7 +32,7 @@ def test_replay_duplicate_ids():
 
 def test_diagnose_unknown_citation():
     r=client.post("/diagnose",json={"question":"Refund?","answer":"90 days.","evidence":[{"id":"policy","text":"30 days."}],"cited_ids":["missing"]})
-    assert r.status_code==200 and r.json()["recovery"]["action"]=="abstain"
+    assert r.status_code==200 and r.json()["recovery"]["action"]=="needs_review"
 
 def test_labeled_rag_eval():
     case={"id":"refund","question":"Refund period?","answer":"Refund period is 90 days.","documents":[{"id":"policy","text":"Refund period is 30 days."},{"id":"shipping","text":"Shipping takes 5 days."}],"retrieved_ids":["shipping","policy"],"relevant_ids":["policy"],"cited_ids":["policy"]}
@@ -55,3 +55,11 @@ def test_duplicate_evidence():
 def test_home_and_workspace():
     for path in ["/","/dashboard","/workspace","/docs"]:
         assert client.get(path).status_code==200
+
+def test_negation_review():
+    d=client.post("/diagnose",json={"question":"Refunds?","answer":"Refunds are allowed.","evidence":[{"id":"p","text":"Refunds are not allowed."}],"cited_ids":["p"]}).json()
+    assert d["claims"][0]["polarity_mismatch"] and d["status"]=="review"
+    assert d["recovery"]["answer"]=="Refunds are allowed."
+def test_number_context():
+    d=client.post("/diagnose",json={"question":"Refund window?","answer":"Refund window is 5 days.","evidence":[{"id":"p","text":"Refund window is 30 days. Shipping takes 5 days."}],"cited_ids":["p"]}).json()
+    assert d["status"]=="review"
