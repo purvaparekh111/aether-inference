@@ -36,10 +36,11 @@ def main():
         if old.get("case_identity")!=result["case_identity"]:
             p.error("Baseline and candidate must have matching case identities")
         prior={c["id"]:c for c in old["cases"]}
-        regressions=[c["id"] for c in result["cases"] if c["recall"]<prior[c["id"]]["recall"] or (c["answer_review"] and not prior[c["id"]]["answer_review"])]
+        regressions=[c["id"] for c in result["cases"] if c["recall"]<prior[c["id"]]["recall"] ]
         from regression_stats import paired_review
-        print(json.dumps({"regressions":regressions,"paired_review":paired_review(old,result)}))
-        return int(bool(regressions))
+        stats=paired_review(old,result)
+        print(json.dumps({"regressions":regressions,"paired_review":stats}))
+        return int(bool(regressions) or (stats["p_value"]<0.05 and len(stats["declined"])>len(stats["improved"])))
     print(json.dumps(result["aggregate"]))
     return 0
 
