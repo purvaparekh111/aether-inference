@@ -21,11 +21,11 @@ class Prediction(BaseModel):
 def health():
     return {"status": "ok"}
 
-@app.get("/models")
+@app.get("/models", include_in_schema=False)
 def models():
     return {"versions": list(MODELS)}
 
-@app.post("/predict")
+@app.post("/predict", include_in_schema=False)
 def predict(body: Prediction):
     if body.version not in MODELS:
         raise HTTPException(404, "Unknown model version")
@@ -66,7 +66,7 @@ def evaluate(features, version):
     z = sum(x*w for x,w in zip(features, MODELS[version]))
     return 1/(1+math.exp(-max(-700,min(700,z))))
 
-@app.post("/experiment")
+@app.post("/experiment", include_in_schema=False)
 def experiment(body: Experiment):
     if any(len(f)!=2 or not all(math.isfinite(x) and abs(x)<=1e6 for x in f) for f in body.samples):
         raise HTTPException(422,"Each sample requires two finite bounded features")
@@ -104,22 +104,29 @@ def diagnose(body: Diagnosis):
         raise HTTPException(422,"Evidence IDs must be unique")
     missing=[i for i in body.cited_ids if i not in sources]
     selected=[sources[i] for i in body.cited_ids if i in sources]
-    corpus=tokens(" ".join(selected))
-    claims=[s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+",body.answer) if s.strip()]
+    sentences=[x.strip() for doc in selected for x in re.split(r"(?<=[.!?])\s+|\n+",doc) if x.strip()]
+    claims=[x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+",body.answer) if x.strip()]
+    def nums(text):
+        return set(re.findall(r"\b\d+(?:\.\d+)?\b",re.sub(r"(?<=\d),(?=\d{3}\b)","",text)))
+    def polarity(text):
+        return bool(re.search(r"\b(?:not|no|never|only|except)\b",text,re.I))
     findings=[]
     for claim in claims:
         words=tokens(claim)
-        overlap=len(words & corpus)/max(1,len(words))
-        numbers=set(re.findall(r"\b\d+(?:\.\d+)?\b",re.sub(r"(?<=\d),(?=\d{3}\b)","",claim)))
-        absent=numbers-set(re.findall(r"\b\d+(?:\.\d+)?\b",re.sub(r"(?<=\d),(?=\d{3}\b)",""," ".join(selected))))
-        findings.append({"claim":claim,"lexical_coverage":round(overlap,3),"unmatched_numbers":sorted(absent),"flag":overlap<.55 or bool(absent)})
+        ranked=sorted(sentences,key=lambda x:len(words & tokens(x)),reverse=True)
+        best=ranked[0] if ranked else ""
+        overlap=len(words & tokens(best))/max(1,len(words))
+        contextual=[x for x in ranked if len(words & tokens(x))/max(1,len(words))>=.5]
+        absent=nums(claim)-set().union(*(nums(x) for x in contextual))
+        mismatch=bool(best and polarity(claim)!=polarity(best))
+        findings.append({"claim":claim,"lexical_coverage":round(overlap,3),"unmatched_numbers":sorted(absent),"polarity_mismatch":mismatch,"flag":overlap<.55 or bool(absent) or mismatch})
     issues=[]
     if not sources: issues.append("No retrieval evidence supplied")
     if not body.cited_ids: issues.append("Answer has no source citations")
     if missing: issues.append("Unknown citation IDs: "+", ".join(missing))
     if any(f["flag"] for f in findings): issues.append("Potential unsupported claims require review")
     safe=not issues
-    return {"status":"review" if issues else "no_heuristic_flags","issues":issues,"claims":findings,"recovery":{"action":"retain_answer" if safe else "abstain","answer":body.answer if safe else "Insufficient verified evidence to answer reliably. Please review the source material."},"method":"Lexical and numeric evidence checks; not semantic entailment or proof of factual correctness."}
+    return {"status":"review" if issues else "no_heuristic_flags","issues":issues,"claims":findings,"recovery":{"action":"retain_answer" if safe else "needs_review","answer":body.answer},"method":"Lexical and numeric evidence checks; not semantic entailment or proof of factual correctness."}
 
 import json
 import urllib.request
@@ -143,7 +150,7 @@ def fetch_status(item):
         return {"provider":name,"source":url,"status":data.get("status",{}).get("indicator","unknown"),"description":data.get("status",{}).get("description","Unknown"),"fetch_ms":round((time.perf_counter()-started)*1000),"incidents":incidents,"components":[{"name":c.get("name"),"status":c.get("status")} for c in data.get("components",[])[:30]]}
     except Exception:
         return {"provider":name,"source":url,"status":"unavailable","description":"Status feed could not be retrieved","fetch_ms":round((time.perf_counter()-started)*1000),"incidents":[],"components":[]}
-@app.get("/observatory")
+@app.get("/observatory", include_in_schema=False)
 def observatory():
     with ThreadPoolExecutor(max_workers=4) as pool:
         providers=list(pool.map(fetch_status,STATUS_SOURCES.items()))
@@ -177,7 +184,7 @@ class HealthBatch(BaseModel):
     traces: list[HealthTrace] = Field(min_length=1,max_length=500)
     latency_budget_ms: float = Field(gt=0,le=3600000,allow_inf_nan=False)
 
-@app.post("/health-report")
+@app.post("/health-report", include_in_schema=False)
 def health_report(body: HealthBatch):
     n=len(body.traces)
     latencies=sorted(t.latency_ms for t in body.traces)
