@@ -110,8 +110,8 @@ def diagnose(body: Diagnosis):
     for claim in claims:
         words=tokens(claim)
         overlap=len(words & corpus)/max(1,len(words))
-        numbers=set(re.findall(r"\b\d+(?:\.\d+)?\b",claim))
-        absent=numbers-set(re.findall(r"\b\d+(?:\.\d+)?\b"," ".join(selected)))
+        numbers=set(re.findall(r"\b\d+(?:\.\d+)?\b",re.sub(r"(?<=\d),(?=\d{3}\b)","",claim)))
+        absent=numbers-set(re.findall(r"\b\d+(?:\.\d+)?\b",re.sub(r"(?<=\d),(?=\d{3}\b)",""," ".join(selected))))
         findings.append({"claim":claim,"lexical_coverage":round(overlap,3),"unmatched_numbers":sorted(absent),"flag":overlap<.55 or bool(absent)})
     issues=[]
     if not sources: issues.append("No retrieval evidence supplied")
