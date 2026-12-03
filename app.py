@@ -100,6 +100,8 @@ def tokens(s):
 @app.post("/diagnose")
 def diagnose(body: Diagnosis):
     sources={e.id:e.text for e in body.evidence}
+    if len(sources)!=len(body.evidence):
+        raise HTTPException(422,"Evidence IDs must be unique")
     missing=[i for i in body.cited_ids if i not in sources]
     selected=[sources[i] for i in body.cited_ids if i in sources]
     corpus=tokens(" ".join(selected))
@@ -163,7 +165,7 @@ def replay(body: ReplayInput):
     original=diagnose(Diagnosis(question=body.question,answer=body.answer,evidence=body.documents,cited_ids=body.retrieved_ids))
     best=ranked[0]
     candidate=best["text"] if best["score"]>0 else None
-    missed=best["score"]>0 and best["id"] not in body.retrieved_ids
+    missed=best["score"]>max((d["score"] for d in ranked if d["id"] in body.retrieved_ids),default=0)
     return {"original":original,"ranking":ranked,"retrieval_gap":missed,"candidate":candidate,"candidate_source":best["id"] if candidate else None,"method":"Lexical retrieval replay and verbatim evidence preview; not semantic verification or automatic repair."}
 
 class HealthTrace(BaseModel):
@@ -201,7 +203,7 @@ class EvalBatch(BaseModel):
     cases: list[EvalCase] = Field(min_length=1,max_length=50)
 
 @app.post("/evaluate")
-def evaluate(body: EvalBatch):
+def evaluate_rag_batch(body: EvalBatch):
     rows=[]
     if len({c.id for c in body.cases})!=len(body.cases):
         raise HTTPException(422,"Case IDs must be unique")
