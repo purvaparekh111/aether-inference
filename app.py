@@ -116,7 +116,8 @@ def diagnose(body: Diagnosis):
         ranked=sorted(sentences,key=lambda x:len(words & tokens(x)),reverse=True)
         best=ranked[0] if ranked else ""
         overlap=len(words & tokens(best))/max(1,len(words))
-        contextual=[x for x in ranked if len(words & tokens(x))/max(1,len(words))>=.5]
+        topic={w for w in words if not w.isdigit() and w not in {"day","days","month","months","year","years","hour","hours"}}
+        contextual=[x for x in ranked if len(topic & tokens(x))/max(1,len(topic))>=.5] if topic else ranked[:1]
         absent=nums(claim)-set().union(*(nums(x) for x in contextual))
         mismatch=bool(best and polarity(claim)!=polarity(best))
         findings.append({"claim":claim,"lexical_coverage":round(overlap,3),"unmatched_numbers":sorted(absent),"polarity_mismatch":mismatch,"flag":overlap<.55 or bool(absent) or mismatch})
