@@ -44,3 +44,13 @@ def test_labeled_rag_eval():
     case["retrieved_ids"]=["shipping"]
     row=client.post("/evaluate",json={"cases":[case]}).json()["cases"][0]
     assert row["recall"]==0 and row["attribution"]=="retrieval_and_answer_review"
+
+def test_experiment_regression():
+    assert client.post("/experiment",json={"samples":[[1,2]]}).status_code==200
+
+def test_duplicate_evidence():
+    assert client.post("/diagnose",json={"question":"refund","answer":"30 days","evidence":[{"id":"x","text":"30 days"},{"id":"x","text":"90 days"}],"cited_ids":["x"]}).status_code==422
+
+def test_home_and_workspace():
+    for path in ["/","/dashboard","/workspace","/docs"]:
+        assert client.get(path).status_code==200
