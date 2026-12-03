@@ -1,21 +1,22 @@
-# Aether Inference
-Cloud-native inference-serving prototype with versioned demonstration models, request validation and Prometheus instrumentation.
+# Aether — RAG investigation
 
-## Run
-`pip install -r requirements.txt` then `uvicorn app:app`. Open http://localhost:8000/docs. Run `pytest -q`.
+A prototype for labeled retrieval evaluation, evidence diagnostics and case-level regression comparison.
 
-## Architecture
-HTTP client → FastAPI validation → versioned model registry → prediction response. Prometheus scrapes `/metrics/`.
+## Quickstart
+```sh
+pip install -r requirements.txt
+uvicorn app:app --port 8000
+```
+Open http://localhost:8000/. The Lens sample is synthetic rank space, not embedding geometry.
 
-## Scope
-Fixed illustrative coefficients, not trained production models. Kubernetes, authentication, load testing and deployment rollback remain future work. No production performance claims.
+## Offline evaluation
+```sh
+python rag_cli.py cases.jsonl --output baseline.json
+python rag_cli.py candidate.jsonl --baseline baseline.json --output candidate.json
+```
+The gate exits nonzero on a recall decline or newly flagged answer. Cases must have matching IDs, questions and relevance labels. This is a strict heuristic gate, not a statistical significance test.
 
-## Free local stack
-Run `docker compose up --build` for API, Redis, Prometheus and Grafana. Configure Grafana's Prometheus data source as `http://prometheus:9090`. Redis is optional outside Compose and fails open. For local Kubernetes use `kind create cluster`, `docker build -t aether:local .`, `kind load docker-image aether:local`, then `kubectl apply -f k8s/deployment.yaml`. HPA requires metrics-server. Terraform in infra/ is an optional AWS reference only; do not apply for a zero-cost setup. Run `python benchmark.py` against the local API to obtain actual results.
+Each JSONL row contains id, question, answer, documents (id and text), retrieved_ids in rank order, relevant_ids (human labels), and cited_ids.
 
-## Interactive demo
-Open http://localhost:8000/dashboard after starting the API. The dashboard submits real requests and displays response data and client-observed latency. No external services required.
-
-## Integrate a RAG application
-
-Start Aether locally with `uvicorn app:app --port 8000`, then run `python examples/diagnose_rag.py`. The example uses only Python's standard library and synthetic data. Import the diagnose function to submit your application's question, generated answer, retrieved documents (id and text), and cited IDs. The response contains claim-level lexical and numeric flags and an abstention suggestion. These are heuristics, not semantic verification. Keep confidential traces local; do not submit secrets or customer data to the public demo.
+## Limitations
+Answer checks use lexical overlap and numeric matching, not semantic entailment. The hosted evaluation sends data to the server; do not submit confidential data. The CLI evaluates locally without an external model. Browser semantic verification, calibrated accuracy and exact embedding geometry are future work. Legacy inference demos remain at /workspace.
