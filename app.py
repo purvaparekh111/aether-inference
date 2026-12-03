@@ -218,9 +218,11 @@ def evaluate_rag_batch(body: EvalBatch):
         recall=hits/len(relevant)
         rr=next((1/(i+1) for i,v in enumerate(c.retrieved_ids) if v in relevant),0.0)
         diagnosis=diagnose(Diagnosis(question=c.question,answer=c.answer,evidence=[d for d in c.documents if d.id in retrieved],cited_ids=c.cited_ids))
+        dcg=sum(1/math.log2(i+2) for i,v in enumerate(c.retrieved_ids) if v in relevant)
+        ideal=sum(1/math.log2(i+2) for i in range(min(len(relevant),len(c.retrieved_ids))))
         flags=diagnosis["status"]=="review"
-        rows.append({"id":c.id,"precision":precision,"recall":recall,"reciprocal_rank":rr,"missing_relevant_ids":sorted(relevant-retrieved),"answer_review":flags,"diagnosis":diagnosis,"attribution":"retrieval_and_answer_review" if recall<1 and flags else "retrieval_gap" if recall<1 else "answer_review" if flags else "no_measured_issue"})
-    return {"cases":rows,"aggregate":{k:sum(r[k] for r in rows)/len(rows) for k in ("precision","recall","reciprocal_rank")},"method":"Retrieval metrics use human-supplied relevance labels. Answer checks are lexical and numeric heuristics. Attribution is a diagnostic hypothesis, not causal proof."}
+        rows.append({"id":c.id,"precision":precision,"recall":recall,"reciprocal_rank":rr,"ndcg":dcg/ideal if ideal else 0.0,"hit_rate":float(hits>0),"missing_relevant_ids":sorted(relevant-retrieved),"answer_review":flags,"diagnosis":diagnosis,"attribution":"retrieval_and_answer_review" if recall<1 and flags else "retrieval_gap" if recall<1 else "answer_review" if flags else "no_measured_issue"})
+    return {"cases":rows,"aggregate":{k:sum(r[k] for r in rows)/len(rows) for k in ("precision","recall","reciprocal_rank","ndcg","hit_rate")},"method":"Retrieval metrics use human-supplied relevance labels. Answer checks are lexical and numeric heuristics. Attribution is a diagnostic hypothesis, not causal proof."}
 
 @app.get("/", include_in_schema=False)
 def home():
