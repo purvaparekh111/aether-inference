@@ -188,3 +188,34 @@ def health_report(body: HealthBatch):
 
 @app.get("/workspace", include_in_schema=False)
 def workspace(): return FileResponse(Path(__file__).with_name("workspace.html"))
+
+class EvalCase(BaseModel):
+    id: str = Field(min_length=1,max_length=80)
+    question: str = Field(min_length=1,max_length=1000)
+    answer: str = Field(min_length=1,max_length=4000)
+    documents: list[Evidence] = Field(min_length=1,max_length=20)
+    retrieved_ids: list[str] = Field(max_length=20)
+    relevant_ids: list[str] = Field(min_length=1,max_length=20)
+    cited_ids: list[str] = Field(max_length=20)
+class EvalBatch(BaseModel):
+    cases: list[EvalCase] = Field(min_length=1,max_length=50)
+
+@app.post("/evaluate")
+def evaluate(body: EvalBatch):
+    rows=[]
+    if len({c.id for c in body.cases})!=len(body.cases):
+        raise HTTPException(422,"Case IDs must be unique")
+    for c in body.cases:
+        ids={d.id for d in c.documents}
+        if len(ids)!=len(c.documents) or not set(c.relevant_ids)<=ids or not set(c.retrieved_ids)<=ids or len(set(c.retrieved_ids))!=len(c.retrieved_ids):
+            raise HTTPException(422,"Invalid document IDs or duplicate retrievals in "+c.id)
+        relevant=set(c.relevant_ids)
+        retrieved=set(c.retrieved_ids)
+        hits=len(relevant & retrieved)
+        precision=hits/max(1,len(retrieved))
+        recall=hits/len(relevant)
+        rr=next((1/(i+1) for i,v in enumerate(c.retrieved_ids) if v in relevant),0.0)
+        diagnosis=diagnose(Diagnosis(question=c.question,answer=c.answer,evidence=[d for d in c.documents if d.id in retrieved],cited_ids=c.cited_ids))
+        flags=diagnosis["status"]=="review"
+        rows.append({"id":c.id,"precision":precision,"recall":recall,"reciprocal_rank":rr,"missing_relevant_ids":sorted(relevant-retrieved),"answer_review":flags,"diagnosis":diagnosis,"attribution":"retrieval_and_answer_review" if recall<1 and flags else "retrieval_gap" if recall<1 else "answer_review" if flags else "no_measured_issue"})
+    return {"cases":rows,"aggregate":{k:sum(r[k] for r in rows)/len(rows) for k in ("precision","recall","reciprocal_rank")},"method":"Retrieval metrics use human-supplied relevance labels. Answer checks are lexical and numeric heuristics. Attribution is a diagnostic hypothesis, not causal proof."}
