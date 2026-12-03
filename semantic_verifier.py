@@ -4,12 +4,19 @@ Model weights must be installed locally before use.
 import argparse
 import json
 
-def verify(premise, hypothesis, model_path):
-    from transformers import pipeline
-    classifier=pipeline("text-classification",model=model_path,tokenizer=model_path,device=-1,local_files_only=True)
+from functools import lru_cache
+
+@lru_cache(maxsize=1)
+def load_classifier(model_path):
+    from transformers import pipeline, AutoModelForSequenceClassification, AutoTokenizer
+    classifier=pipeline("text-classification",model=AutoModelForSequenceClassification.from_pretrained(model_path,local_files_only=True),tokenizer=AutoTokenizer.from_pretrained(model_path,local_files_only=True),device=-1)
     labels={str(v).lower() for v in classifier.model.config.id2label.values()}
     if not {"entailment","neutral","contradiction"}<=labels:
         raise ValueError("Model must expose explicit three-way NLI labels")
+    return classifier
+
+def verify(premise, hypothesis, model_path):
+    classifier=load_classifier(model_path)
     result=classifier({"text":premise,"text_pair":hypothesis},top_k=None,truncation=True)
     if result and isinstance(result[0],list):
         result=result[0]
