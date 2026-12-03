@@ -33,3 +33,14 @@ def test_replay_duplicate_ids():
 def test_diagnose_unknown_citation():
     r=client.post("/diagnose",json={"question":"Refund?","answer":"90 days.","evidence":[{"id":"policy","text":"30 days."}],"cited_ids":["missing"]})
     assert r.status_code==200 and r.json()["recovery"]["action"]=="abstain"
+
+def test_labeled_rag_eval():
+    case={"id":"refund","question":"Refund period?","answer":"Refund period is 90 days.","documents":[{"id":"policy","text":"Refund period is 30 days."},{"id":"shipping","text":"Shipping takes 5 days."}],"retrieved_ids":["shipping","policy"],"relevant_ids":["policy"],"cited_ids":["policy"]}
+    response=client.post("/evaluate",json={"cases":[case]})
+    assert response.status_code==200
+    row=response.json()["cases"][0]
+    assert row["precision"]==0.5 and row["recall"]==1 and row["reciprocal_rank"]==0.5
+    assert row["attribution"]=="answer_review"
+    case["retrieved_ids"]=["shipping"]
+    row=client.post("/evaluate",json={"cases":[case]}).json()["cases"][0]
+    assert row["recall"]==0 and row["attribution"]=="retrieval_and_answer_review"
