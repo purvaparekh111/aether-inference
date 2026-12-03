@@ -1,0 +1,20 @@
+name: RAG regression smoke test
+on:
+  push:
+  pull_request:
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python rag_cli.py examples/cases.jsonl --output baseline.json
+      - run: python rag_cli.py examples/cases.jsonl --baseline baseline.json --output candidate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: candidate.json
