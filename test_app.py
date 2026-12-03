@@ -41,6 +41,7 @@ def test_labeled_rag_eval():
     row=response.json()["cases"][0]
     assert row["precision"]==0.5 and row["recall"]==1 and row["reciprocal_rank"]==0.5
     assert row["attribution"]=="answer_review"
+    assert abs(row["ndcg"]-0.6309297536)<1e-8 and row["hit_rate"]==1
     case["retrieved_ids"]=["shipping"]
     row=client.post("/evaluate",json={"cases":[case]}).json()["cases"][0]
     assert row["recall"]==0 and row["attribution"]=="retrieval_and_answer_review"
