@@ -7,7 +7,7 @@ from cache import PredictionCache
 
 cache = PredictionCache() if os.getenv('REDIS_URL') else None
 
-app = FastAPI(title="Aether Inference")
+app = FastAPI(title="Aether RAG Evaluation")
 requests = Counter("inference_requests_total", "Inference requests", ["version"])
 latency = Histogram("inference_duration_seconds", "Inference duration")
 app.mount("/metrics", make_asgi_app())
@@ -221,3 +221,7 @@ def evaluate_rag_batch(body: EvalBatch):
         flags=diagnosis["status"]=="review"
         rows.append({"id":c.id,"precision":precision,"recall":recall,"reciprocal_rank":rr,"missing_relevant_ids":sorted(relevant-retrieved),"answer_review":flags,"diagnosis":diagnosis,"attribution":"retrieval_and_answer_review" if recall<1 and flags else "retrieval_gap" if recall<1 else "answer_review" if flags else "no_measured_issue"})
     return {"cases":rows,"aggregate":{k:sum(r[k] for r in rows)/len(rows) for k in ("precision","recall","reciprocal_rank")},"method":"Retrieval metrics use human-supplied relevance labels. Answer checks are lexical and numeric heuristics. Attribution is a diagnostic hypothesis, not causal proof."}
+
+@app.get("/", include_in_schema=False)
+def home():
+    return dashboard()
