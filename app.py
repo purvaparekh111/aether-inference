@@ -47,7 +47,48 @@ def predict(body: Prediction):
         return result
 
 from pathlib import Path
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+
+
+class RequestBodyLimit:
+    def __init__(self, app, limit=1_048_576):
+        self.app = app
+        self.limit = limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+
+        length = dict(scope["headers"]).get(b"content-length")
+        if length and length.isdigit():
+            significant = length.lstrip(b"0") or b"0"
+            if len(significant) > 7 or int(significant) > self.limit:
+                return await JSONResponse({"detail": "Request exceeds 1 MiB."}, 413)(scope, receive, send)
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > self.limit:
+                return await JSONResponse({"detail": "Request exceeds 1 MiB."}, 413)(scope, receive, send)
+            body.extend(chunk)
+            if not message.get("more_body"):
+                break
+
+        async def replay():
+            nonlocal body
+            if body is None:
+                return await receive()
+            buffered = bytes(body)
+            body = None
+            return {"type": "http.request", "body": buffered, "more_body": False}
+
+        return await self.app(scope, replay, send)
+
+
+app.add_middleware(RequestBodyLimit)
 
 @app.get('/dashboard', include_in_schema=False)
 def dashboard():

@@ -23,4 +23,4 @@ The gate exits nonzero on a recall decline or newly flagged answer. Cases must h
 Each JSONL row contains id, question, answer, documents (id and text), retrieved_ids in rank order, relevant_ids (human labels), and cited_ids.
 
 ## Limitations
-Answer checks use lexical overlap and numeric matching, not semantic entailment. The hosted evaluation sends data to the server; do not submit confidential data. The CLI evaluates locally without an external model. Browser semantic verification, calibrated accuracy and exact embedding geometry are future work. Legacy inference demos remain at /workspace.
+Answer checks use lexical overlap and numeric matching, not semantic entailment. Hosted POST requests are limited to 1 MiB. The hosted evaluation sends data to the server; do not submit confidential data. The CLI evaluates locally without an external model. Browser semantic verification, calibrated accuracy and exact embedding geometry are future work. Legacy inference demos remain at /workspace.

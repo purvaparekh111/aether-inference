@@ -1,8 +1,14 @@
 import {corpus, judgments} from './corpus.mjs';
 import {benchmark, chunkDocuments, createIndex} from './retrieval.mjs';
+import {compareRuns, inspectExtract} from './evaluation.mjs';
 import {byId as $, element, readStored, row, saveFile} from './ui.mjs';
 
-const runs = readStored('aether-local-bench-v1', {});
+const stored = readStored('aether-local-bench-v1', {});
+const runs = Object.fromEntries(['baseline', 'candidate'].flatMap(id => {
+  const run = stored?.[id];
+  return run && Number.isInteger(run.k) && run.k >= 1 && run.k <= 8 &&
+    ['recall', 'mrr', 'ndcg', 'p95'].every(key => Number.isFinite(run[key])) ? [[id, run]] : [];
+}));
 const index = createIndex(chunkDocuments(corpus, 48, 8));
 for (const [i, [query]] of judgments.entries()) {
   const option = element('option', query);
@@ -32,11 +38,7 @@ function render() {
     for (const value of [id, run.k, percent(run.recall), run.mrr.toFixed(3), run.ndcg.toFixed(3), run.p95.toFixed(2) + ' ms']) tr.append(element('td', value));
   }
   $('comparison').replaceChildren(table);
-  if (runs.baseline && runs.candidate) {
-    const delta = (runs.candidate.recall - runs.baseline.recall) * 100;
-    $('comparison').append(element('p', (delta < 0 ? 'Recall regression' : 'Recall gate passed') + ' · ' +
-      (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' percentage points.'));
-  } else $('comparison').append(element('p', 'Run both profiles to compare recall.', 'small'));
+  $('comparison').append(element('p', compareRuns(runs.baseline, runs.candidate), 'small'));
   showCase();
 }
 $('run').onclick = () => {
@@ -51,14 +53,5 @@ $('run').onclick = () => {
 $('case').onchange = showCase;
 $('k').oninput = () => { $('k-value').value = $('k').value; showCase(); };
 $('export').onclick = () => saveFile('aether-measured-runs.json', {dataset: 'portfolio-corpus-v1', judgments, runs});
-$('verify').onclick = () => {
-  const claim = $('claim').value.trim();
-  const evidence = $('evidence').value.trim();
-  const numbers = text => text.match(/\b\d+(?:\.\d+)?\b/g) || [];
-  const normalize = text => text.toLowerCase().replace(/\s+/g, ' ');
-  if (!claim || !evidence) { $('result').textContent = 'Enter a claim and evidence.'; return; }
-  const missing = numbers(claim).filter(number => !numbers(evidence).includes(number));
-  $('result').textContent = normalize(evidence).includes(normalize(claim)) ? 'Supported by exact extract.' :
-    missing.length ? 'Review required · unmatched numbers: ' + missing.join(', ') : 'Unverified · no exact extract matched.';
-};
+$('verify').onclick = () => { $('result').textContent = inspectExtract($('claim').value, $('evidence').value); };
 render();

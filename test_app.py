@@ -63,3 +63,11 @@ def test_negation_review():
 def test_number_context():
     d=client.post("/diagnose",json={"question":"Refund window?","answer":"Refund window is 5 days.","evidence":[{"id":"p","text":"Refund window is 30 days. Shipping takes 5 days."}],"cited_ids":["p"]}).json()
     assert d["status"]=="review"
+
+
+def test_bounded_requests():
+    payload = b" " * (1_048_576 + 1)
+    headers = {"content-type": "application/json"}
+    assert client.post("/evaluate", content=payload, headers=headers).status_code == 413
+    assert client.post("/evaluate", content=iter([payload[:600000], payload[600000:]]), headers=headers).status_code == 413
+    assert client.post("/evaluate", json={"cases": []}).status_code == 422
