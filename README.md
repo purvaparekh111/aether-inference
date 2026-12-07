@@ -1,6 +1,8 @@
 # Aether — RAG investigation
 
-A prototype for labeled retrieval evaluation, evidence diagnostics and case-level regression comparison.
+**Find out why a document-based AI answer went wrong.** Aether compares search runs and shows which passages the system retrieved, which expected sources it missed, and which answer claims need review.
+
+[Try the live demo](https://aether-inference.vercel.app/) and compare the baseline and candidate runs. Open a case to see how a change in the retrieved passages affects the evaluation. To try your own labeled cases, use the JSONL evaluator at `/dashboard`.
 
 ## Quickstart
 ```sh
