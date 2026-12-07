@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Run labeled retrieval checks and compare baseline and candidate runs. Inspect the passages behind each heuristic answer flag."><title>Aether · Purvaa Parekh</title><link rel="icon" href="/studio-assets/favicon.svg"><link rel="stylesheet" href="/studio-assets/engineering.css"><script type="module" src="/studio-assets/ai/aether.mjs"></script></head>
+<body class="shell aether"><nav aria-label="Project navigation"><a class="brand" href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/"><span>PP</span>Purvaa Parekh</a><div class="links"><a href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/#projects">All projects</a><a href="https://github.com/purvaparekh111">GitHub</a></div></nav>
+<main class="section"><header class="heading"><h1>Aether</h1><h2>AI Intelligence Studio</h2><p>Run labeled retrieval checks and compare baseline and candidate runs. Inspect the passages behind each heuristic answer flag.</p></header>
+<div class="workspace">
+ <aside class="panel stack"><h2>Evaluation controls</h2>
+ <label>Evaluation profile<select id="profile"><option value="baseline">Baseline · hybrid + reranking</option><option value="candidate">Candidate · keyword</option></select></label>
+ <label>Top K<input id="k" type="range" min="1" max="8" value="3"><output id="k-value">3</output></label>
+ <button class="primary" id="run">Evaluate labeled cases</button><button id="export">Export measured runs</button>
+ <p id="status" role="status"></p><a href="/dashboard">Open JSONL evaluation and run history</a><a href="https://github.com/purvaparekh111/aether-inference">GitHub repository</a></aside>
+ <div class="stack">
+ <section class="panel stack"><h2>Baseline and candidate</h2><p class="small">A result set uses the same 12 curated queries and document-level relevance labels for both profiles.</p><div id="comparison" class="scroll" aria-live="polite"></div></section>
+ <section class="panel stack"><h2>Evidence inspector</h2><label>Case<select id="case"></select></label><div id="inspection"></div></section>
+ <section class="panel stack"><h2>Answer check</h2><p class="small">A numeric mismatch is a heuristic review signal. The evidence check also verifies exact extractive claims.</p><label>Test claim<input id="claim" value="Customers may request a refund within 90 days of purchase." maxlength="600"></label><label>Cited evidence<textarea id="evidence" maxlength="2000">Customers may request a refund within 30 days of purchase.</textarea></label><button id="verify">Check evidence</button><p id="result" role="status"></p></section>
+ </div>
+</div></main>
+<footer><a href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/#projects">All engineering projects</a></footer></body></html>

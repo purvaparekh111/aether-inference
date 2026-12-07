@@ -7,7 +7,9 @@ A prototype for labeled retrieval evaluation, evidence diagnostics and case-leve
 pip install -r requirements.txt
 uvicorn app:app --port 8000
 ```
-Open http://localhost:8000/. The Lens sample is synthetic rank space, not embedding geometry.
+Open http://localhost:8000/ to compare browser-local retrieval profiles and review passages. The browser benchmark uses twelve labeled synthetic policy questions. Search latency excludes indexing and embedding.
+
+Open `/dashboard` for the existing JSONL evaluator, import/export, run history, evidence Lens and optional browser NLI. The Lens sample renders illustrative rank space; the embedding lab calculates angles from provided vectors.
 
 ## Offline evaluation
 ```sh

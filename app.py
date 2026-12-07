@@ -1,3 +1,4 @@
+from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from prometheus_client import Counter, Histogram, make_asgi_app
@@ -232,6 +233,10 @@ def evaluate_rag_batch(body: EvalBatch):
         rows.append({"id":c.id,"precision":precision,"recall":recall,"reciprocal_rank":rr,"ndcg":dcg/ideal if ideal else 0.0,"hit_rate":float(hits>0),"missing_relevant_ids":sorted(relevant-retrieved),"answer_review":flags,"diagnosis":diagnosis,"attribution":"retrieval_and_answer_review" if recall<1 and flags else "retrieval_gap" if recall<1 else "answer_review" if flags else "no_measured_issue"})
     return {"cases":rows,"aggregate":{k:sum(r[k] for r in rows)/len(rows) for k in ("precision","recall","reciprocal_rank","ndcg","hit_rate")},"method":"Retrieval metrics use human-supplied relevance labels. Answer checks are lexical and numeric heuristics. Attribution is a diagnostic hypothesis, not causal proof."}
 
+studio_path = Path(__file__).with_name("studio")
+app.mount("/studio-assets", StaticFiles(directory=studio_path), name="studio-assets")
+
+
 @app.get("/", include_in_schema=False)
 def home():
-    return dashboard()
+    return FileResponse(studio_path / "index.html")
